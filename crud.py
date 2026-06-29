@@ -1,10 +1,15 @@
+import psycopg2
 from database import get_connection
-
 
 def add_customer(name, email, phone):
     """
     Inserts a new customer into the customers table.
+    Rejects duplicate emails gracefully.
     """
+    if not name or not email:
+        print("Name and email are required.")
+        return None
+
     conn = get_connection()
     cur = conn.cursor()
     try:
@@ -16,6 +21,10 @@ def add_customer(name, email, phone):
         conn.commit()
         print(f"Customer added with ID: {customer_id}")
         return customer_id
+    except psycopg2.errors.UniqueViolation:
+        conn.rollback()
+        print(f"A customer with email '{email}' already exists.")
+        return None
     except Exception as e:
         conn.rollback()
         print(f"Error adding customer: {e}")
@@ -28,7 +37,18 @@ def add_customer(name, email, phone):
 def add_product(product_name, price, stock_quantity):
     """
     Inserts a new product into the products table.
+    Validates price and stock are non-negative before hitting the DB.
     """
+    if not product_name:
+        print("Product name is required.")
+        return None
+    if price < 0:
+        print("Price cannot be negative.")
+        return None
+    if stock_quantity < 0:
+        print("Stock quantity cannot be negative.")
+        return None
+
     conn = get_connection()
     cur = conn.cursor()
     try:
@@ -72,7 +92,10 @@ def place_order(customer_id, items):
         order_id = cur.fetchone()[0]
 
         # Step 2: Process each item
+        # Step 2: Process each item
         for product_id, quantity in items:
+            if quantity <= 0:
+                raise ValueError(f"Quantity must be positive for product ID {product_id}.")
             # Lock the product row and check current stock
             cur.execute(
                 "SELECT price, stock_quantity FROM products WHERE product_id = %s FOR UPDATE;",
