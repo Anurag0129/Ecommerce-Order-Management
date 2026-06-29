@@ -169,3 +169,154 @@ def update_order_status(order_id, new_status):
     finally:
         cur.close()
         conn.close()
+
+
+# ********* funtions for CLI menue ************
+
+
+def view_all_products():
+    """
+    Fetches and displays all products with their stock levels.
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT product_id, product_name, price, stock_quantity FROM products ORDER BY product_id;")
+        products = cur.fetchall()
+
+        if not products:
+            print("No products found.")
+            return
+
+        print(f"\n{'ID':<5}{'Name':<25}{'Price':<10}{'Stock':<10}")
+        print("-" * 50)
+        for product_id, name, price, stock in products:
+            print(f"{product_id:<5}{name:<25}{price:<10}{stock:<10}")
+
+    except Exception as e:
+        print(f"Error fetching products: {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+
+def view_order_details(order_id):
+    """
+    Displays an order's status along with all its line items.
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        # Get order info
+        cur.execute(
+            "SELECT order_id, customer_id, order_status, order_date FROM orders WHERE order_id = %s;",
+            (order_id,)
+        )
+        order = cur.fetchone()
+
+        if order is None:
+            print(f"Order ID {order_id} not found.")
+            return
+
+        order_id, customer_id, status, order_date = order
+        print(f"\nOrder ID: {order_id} | Customer ID: {customer_id} | Status: {status} | Date: {order_date}")
+
+        # Get order items, joined with product names
+        cur.execute(
+            """
+            SELECT p.product_name, oi.quantity, oi.price_at_order
+            FROM order_items oi
+            JOIN products p ON oi.product_id = p.product_id
+            WHERE oi.order_id = %s;
+            """,
+            (order_id,)
+        )
+        items = cur.fetchall()
+
+        print(f"\n{'Product':<25}{'Qty':<8}{'Price':<10}{'Subtotal':<10}")
+        print("-" * 53)
+        total = 0
+        for name, qty, price in items:
+            subtotal = qty * price
+            total += subtotal
+            print(f"{name:<25}{qty:<8}{price:<10}{subtotal:<10}")
+        print("-" * 53)
+        print(f"{'Total:':<43}{total}")
+
+    except Exception as e:
+        print(f"Error fetching order details: {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+    
+def view_all_customers():
+    """
+    Fetches and displays all customers with their IDs.
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT customer_id, name, email, phone FROM customers ORDER BY customer_id;")
+        customers = cur.fetchall()
+
+        if not customers:
+            print("No customers found.")
+            return
+
+        print(f"\n{'ID':<5}{'Name':<25}{'Email':<30}{'Phone':<15}")
+        print("-" * 75)
+        for customer_id, name, email, phone in customers:
+            print(f"{customer_id:<5}{name:<25}{email:<30}{phone:<15}")
+
+    except Exception as e:
+        print(f"Error fetching customers: {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+
+def view_customer_orders(customer_id):
+    """
+    Displays all orders placed by a specific customer, with their status.
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT name FROM customers WHERE customer_id = %s;",
+            (customer_id,)
+        )
+        customer = cur.fetchone()
+
+        if customer is None:
+            print(f"Customer ID {customer_id} not found.")
+            return
+
+        print(f"\nOrders for {customer[0]} (Customer ID: {customer_id}):")
+
+        cur.execute(
+            """
+            SELECT order_id, order_status, order_date
+            FROM orders
+            WHERE customer_id = %s
+            ORDER BY order_date DESC;
+            """,
+            (customer_id,)
+        )
+        orders = cur.fetchall()
+
+        if not orders:
+            print("No orders found for this customer.")
+            return
+
+        print(f"\n{'Order ID':<10}{'Status':<15}{'Date':<25}")
+        print("-" * 50)
+        for order_id, status, order_date in orders:
+            print(f"{order_id:<10}{status:<15}{str(order_date):<25}")
+
+    except Exception as e:
+        print(f"Error fetching customer orders: {e}")
+    finally:
+        cur.close()
+        conn.close()
