@@ -1,10 +1,10 @@
-from crud import add_customer, add_product, place_order
+from crud import update_order_status, view_all_products
 
-# Should fail gracefully - duplicate email
-add_customer("Test User", "anu@example.com", "1234567890")
+print("Stock before cancellation:")
+view_all_products()
 
-# Should fail gracefully - negative price
-add_product("Broken Product", -10, 5)
+# Cancel order 4 (the one we just placed, still pending)
+update_order_status(order_id=4, new_status="cancelled")
 
-# Should fail gracefully - negative quantity
-place_order(customer_id=1, items=[(1, -2)])
+print("\nStock after cancellation (USB-C Cable should be back to 100):")
+view_all_products()

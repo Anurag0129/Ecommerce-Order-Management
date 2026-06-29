@@ -153,7 +153,7 @@ VALID_TRANSITIONS = {
 def update_order_status(order_id, new_status):
     """
     Updates an order's status, but only if the transition is valid
-    according to VALID_TRANSITIONS.
+    according to VALID_TRANSITIONS. If cancelling, restocks all items.
     """
     conn = get_connection()
     cur = conn.cursor()
@@ -176,13 +176,31 @@ def update_order_status(order_id, new_status):
             )
             return False
 
-        # Step 3: Apply the update
+        # Step 3: If cancelling, restock all items in this order first
+        if new_status == "cancelled":
+            cur.execute(
+                "SELECT product_id, quantity FROM order_items WHERE order_id = %s;",
+                (order_id,)
+            )
+            items = cur.fetchall()
+
+            for product_id, quantity in items:
+                cur.execute(
+                    "UPDATE products SET stock_quantity = stock_quantity + %s WHERE product_id = %s;",
+                    (quantity, product_id)
+                )
+
+        # Step 4: Apply the status update
         cur.execute(
             "UPDATE orders SET order_status = %s WHERE order_id = %s;",
             (new_status, order_id)
         )
         conn.commit()
-        print(f"Order {order_id} status updated: '{current_status}' -> '{new_status}'")
+
+        if new_status == "cancelled":
+            print(f"Order {order_id} cancelled and stock restored.")
+        else:
+            print(f"Order {order_id} status updated: '{current_status}' -> '{new_status}'")
         return True
 
     except Exception as e:
@@ -192,7 +210,6 @@ def update_order_status(order_id, new_status):
     finally:
         cur.close()
         conn.close()
-
 
 # ********* funtions for CLI menue ************
 
