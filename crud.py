@@ -360,3 +360,107 @@ def view_customer_orders(customer_id):
     finally:
         cur.close()
         conn.close()
+        
+
+# ******** FOR REPORITING QUERIES ***********
+
+def top_selling_products(limit=5):
+    """
+    Returns the top N products by total quantity sold across all orders.
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT p.product_name, SUM(oi.quantity) AS total_sold
+            FROM order_items oi
+            JOIN products p ON oi.product_id = p.product_id
+            GROUP BY p.product_name
+            ORDER BY total_sold DESC
+            LIMIT %s;
+            """,
+            (limit,)
+        )
+        results = cur.fetchall()
+
+        if not results:
+            print("No sales data found.")
+            return
+
+        print(f"\nTop {limit} Best-Selling Products:")
+        print(f"{'Product':<25}{'Total Sold':<12}")
+        print("-" * 37)
+        for name, total_sold in results:
+            print(f"{name:<25}{total_sold:<12}")
+
+    except Exception as e:
+        print(f"Error fetching top selling products: {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+
+def total_revenue():
+    """
+    Calculates total revenue from delivered orders only.
+    (Pending/shipped orders aren't 'earned' revenue yet; cancelled orders earn nothing.)
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT COALESCE(SUM(oi.quantity * oi.price_at_order), 0) AS revenue
+            FROM order_items oi
+            JOIN orders o ON oi.order_id = o.order_id
+            WHERE o.order_status = 'delivered';
+            """
+        )
+        revenue = cur.fetchone()[0]
+        print(f"\nTotal Revenue (delivered orders only): {revenue}")
+        return revenue
+
+    except Exception as e:
+        print(f"Error calculating revenue: {e}")
+        return None
+    finally:
+        cur.close()
+        conn.close()
+
+
+def customers_with_most_orders(limit=5):
+    """
+    Returns the customers who have placed the most orders.
+    """
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT c.name, COUNT(o.order_id) AS order_count
+            FROM customers c
+            JOIN orders o ON c.customer_id = o.customer_id
+            GROUP BY c.name
+            ORDER BY order_count DESC
+            LIMIT %s;
+            """,
+            (limit,)
+        )
+        results = cur.fetchall()
+
+        if not results:
+            print("No order data found.")
+            return
+
+        print(f"\nTop {limit} Customers by Order Count:")
+        print(f"{'Customer':<25}{'Orders':<10}")
+        print("-" * 35)
+        for name, count in results:
+            print(f"{name:<25}{count:<10}")
+
+    except Exception as e:
+        print(f"Error fetching customer order counts: {e}")
+    finally:
+        cur.close()
+        conn.close()
